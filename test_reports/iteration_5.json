@@ -1,0 +1,29 @@
+{
+  "summary": "P3 carryover bug-fix verification (frontend-only, regression smoke). Validated (1) framer-motion offsetDistance prop leak is GONE — zero 'offsetDistance' and zero 'does not recognize'/'Unknown prop' warnings captured on the console across full login→prompt→nav flow; (2) BrandLogo shimmer is sessionStorage-gated and plays AT MOST ONCE PER SESSION. NodeGraph particle still animates via CSS @keyframes jhen-particle-trace and routing visualization still works end-to-end.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/test_reports/iteration_5.json"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "NodeGraph.jsx motion.circle: offsetDistance correctly removed from initial/animate. Particle uses style.animation='jhen-particle-trace 1.2s ease-in-out forwards' driving offset-distance via CSS @keyframes — confirmed at runtime: element.style.animation === '1.2s ease-in-out 0s 1 normal forwards running jhen-particle-trace'. framer-motion now only animates opacity, so nothing motion-only is ever forwarded as an unknown DOM prop.",
+    "App.css @keyframes jhen-particle-trace { from: offset-distance:0% → to: offset-distance:100% } is present and active.",
+    "BrandLogo.jsx useMemo+sessionStorage gate ('jhen_brand_shimmer_played') works as designed: shouldPlay decision is made synchronously during render (no flash). On the login page in a fresh context, the hero BrandLogo renders 2 inner spans (base motion.span + aria-hidden='true' overlay motion.span); the second BrandLogo on the same login page already sees the flag set, so it renders the settled single-span variant — this is the intended useMemo race semantics. Across /app, /app/analytics, /app→/app/analytics→/app/analytics navigations, and a hard reload at /app, BrandLogo renders the single-span settled state. sessionStorage.getItem('jhen_brand_shimmer_played') === '1' after first mount.",
+    "Settled state retains correct typography: text='JHEN', class includes 'font-extrabold tracking-tight text-white text-lg', computed color rgb(255,255,255), fontWeight 800 — visually identical to the animated version minus overlay+drop-shadow motion.",
+    "Routing regression intact: forced-cloud prompt → routing badge transitions from 'Awaiting prompt' → 'Routed to Cloud Gateway', reason 'User forced tier=cloud', highlighted SVG path with stroke='#10B981' rendered (pathLength animated). NOTE: the request mentioned initial badge text would be '—'; actual initial text is 'Awaiting prompt' — different copy, same semantic transition (pre-route → post-route). Not a bug.",
+    "Unrelated console noise (NOT regressions): (a) 4× '401 failed to load resource' from auth-bootstrap probe before login — pre-existing; (b) Recharts 'width(-1) and height(-1)' warnings on /app/analytics — pre-existing ResponsiveContainer measurement race. Neither matches 'offsetDistance' / 'does not recognize' / 'Unknown prop'."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "skipped (per request)", "frontend": "100% (7/7 phases pass: fresh-context overlay present, login, /app overlay gone, particle present with jhen-particle-trace animation, routing transition + active path render, /app/analytics + back-and-forth nav suppressed, full reload suppressed, NEW context overlay reappears, zero offsetDistance/unknown-prop warnings)"},
+  "test_credentials": "Email: test1@jhen.dev / Password: jhen123 (preset, used as-is)",
+  "seed_data_creation": "1 user prompt 'Say hello in one short sentence.' submitted under test1@jhen.dev with force-cloud routing — auto-created conversation in the existing test workspace. No throwaway users.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Both P3 carryover bugs are fixed and verified. Run page.on('console') and assert zero matches of /offsetDistance|does not recognize|Unknown prop/ across login→prompt flow. For shimmer once-per-session test: page.context.clear_cookies() + sessionStorage.clear() + reload to reset state; expect 2 inner spans (one with aria-hidden='true') on first /login mount and exactly 1 inner span on every subsequent BrandLogo render in the same context. sessionStorage flag key: 'jhen_brand_shimmer_played' (value '1'). Particle selector: [data-testid=\"node-graph-particle\"], style.animation should include 'jhen-particle-trace'. Initial routing-badge text is 'Awaiting prompt' (not '—').",
+  "rca of the issue": "N/A — both fixes verified working. Pre-fix RCA recap for reference: (1) motion.circle was previously spreading offsetDistance into initial/animate, which framer-motion forwarded onto the underlying <circle> as a React DOM attribute → React's 'does not recognize the prop on a DOM element' warning. Fix moved offset-distance animation to a pure-CSS @keyframes (jhen-particle-trace) and kept framer-motion only for opacity, so no camelCase CSS property is ever leaked to the DOM via motion's prop-spreading. (2) BrandLogo previously remounted on every soft route change and replayed shimmer; fix gates via sessionStorage in useMemo so the decision is taken once-per-mount-with-empty-flag and is stable across all subsequent mounts in the same browsing context."
+}

@@ -1,0 +1,48 @@
+{
+  "summary": "Phase-4 polish + new features (P2 EventSource streaming, P3 syntax highlighting, P3 user templates) validation. Backend regression suite expanded 23 → 32 tests (9 new prompt-template CRUD + isolation tests); 32/32 pytest pass against public preview URL. Playwright UI on /app verified every Phase-4 acceptance criterion: markdown renders real <strong>/<h3>/<pre>/<code>/<li> in assistant bubble with prose+prose-invert classes; <pre> uses bg-zinc-900 and inner code carries 'hljs language-python' (rehype-highlight active); typography <p> lineHeight=22.75px (~1.625, leading-relaxed) and color=rgb(228,228,231) (exact zinc-200); EventSource path streams (assistant text grew from 6→73 chars and routing badge confirms cloud delta path completed cleanly); sidebar ghost-chat filter still hides empty New chat (conv count 23→23 after conv-new-button); Boot Edge Model verified idle without clicking (badge='Boot Edge Model', Status: idle, Device: —, loadModelButton present); custom templates full CRUD via UI works (create persisted in Mongo, appears under 'Your templates' section header in dropdown as templates-item-user-tpl_<12hex>, click inserts body into composer, templates-edit/delete-button surface on hover in manager modal).",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/prompt-templates", "issue": "Empty/whitespace-only `prompt` is accepted (only `label` falls back to 'Untitled' when blank). Consider 400 on blank prompt to match the empty-state UX in the manager modal."},
+      {"endpoint": "PATCH /api/prompt-templates/{id}", "issue": "Returns {ok: true} only — does not echo back the updated doc. Frontend re-fetches the list to reconcile (fine), but returning the updated doc would save one round-trip."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Console (carryover from iter 2/3)", "issues": ["'React does not recognize the `%s` prop on a DOM element' warning still emitted (framer-motion offsetDistance prop leak onto a native DOM element). Harmless but should be traced."]}
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_jhen_backend.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [
+    "(Optional) Reject blank `prompt` on POST /api/prompt-templates with 400 — current code only validates label.",
+    "(Optional) Have PATCH /api/prompt-templates/{id} return the updated doc instead of {ok:true} so the client can reconcile without a refetch.",
+    "(Carryover) Trace framer-motion offsetDistance prop leak that surfaces the React unknown-prop console warning."
+  ],
+  "critical_code_review_comments": [
+    "server.py POST /prompt-templates correctly strips+truncates label to 80 chars and falls back to 'Untitled' when empty. tpl_<12hex> ID pattern verified.",
+    "server.py PATCH/DELETE /prompt-templates use compound (template_id, user_id) filter — non-owner gets 404 (verified via test_patch_template_non_owner_returns_404 and test_template_cross_user_isolation).",
+    "server.py list_templates sorts by created_at desc (newest first) and excludes _id — good.",
+    "Workspace.jsx TemplatesDropdown — userTemplates merged with PROMPT_TEMPLATES via templates-item-user-${template_id} testid; verified rendering 'Your templates' section header above 'Built-in'.",
+    "Workspace.jsx skipNextLoadRef fix — confirmed: after submitting a first prompt in a freshly auto-created conversation the optimistic [user,assistant] state is NOT wiped, and the conversation row appears in sidebar with non-zero message_count (visibleConversations filter keeps it).",
+    "MessageContent.jsx PreBlock — verified rendered class `bg-zinc-900 border border-white/10 rounded-md p-4 my-3 overflow-x-auto`. CodeBlock inside <pre> carries `hljs language-python font-mono text-[0.85em] leading-relaxed` — rehype-highlight is active. github-dark.css applied (visible token colors in screenshot).",
+    "MessageContent.jsx prose wrapper — confirmed `prose prose-sm prose-invert max-w-none leading-relaxed text-zinc-200 ...` and computed <p> color = rgb(228,228,231) = zinc-200 exactly; <p> line-height = 22.75px (≈1.625× of 14px font-size) — passes leading-relaxed acceptance.",
+    "api.js streamInference now uses @microsoft/fetch-event-source — backend SSE consumed correctly end-to-end (Gemini cloud reply rendered with markdown + 'cloud · 1863 ms · 11.3 tps · 21 tok' routing badge). The progressive-growth UI test caught one delta jump (6→73) due to 700ms polling vs ~1.8s total stream; backend regression test_inference_streams_multiple_word_deltas_and_done already proves >1 deltas at the SSE layer.",
+    "TemplateManager.jsx — hover-reveal of edit/delete buttons works in real UI; save triggers list refetch; 'Template saved' toast confirmed."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_jhen_backend.py (expanded 23 → 32 tests; +9 template CRUD/auth/isolation tests using a `fresh_user` fixture to start from empty list)",
+    "/app/test_reports/pytest/pytest_results.xml (regenerated)"
+  ],
+  "success_rate": {"backend": "100% (32/32)", "frontend": "100% on Phase-4 acceptance criteria (markdown, prose, typography, code-block bg-zinc-900, hljs language-python, ghost-chat filter, Boot Edge Model idle state, custom-template create→dropdown→insert, EventSource streaming end-to-end)"},
+  "test_credentials": "Email: test1@jhen.dev / Password: jhen123 (preset; tests auto-register if missing). Per-run throwaway users for cross-user isolation and fresh-list assertions.",
+  "seed_data_creation": "Per run: ~8 throwaway users (tpl_<rand>@jhen.dev + test2_<rand>@jhen.dev + logout_<rand>@jhen.dev), ~6 TEST_*-prefixed templates, ~12 TEST_*-prefixed conversations and messages, ~2 analytics rows. UI run added 1 'Refactor TS' template under test1@jhen.dev (persisted, visible in dropdown) and 1 'Reply with exactly this markdown' conversation. All in DB_NAME from backend/.env.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Backend URL = REACT_APP_BACKEND_URL from /app/frontend/.env (https://jhen-inference.preview.emergentagent.com). Auth: test1@jhen.dev / jhen123 (auto-registers). DO NOT click 'Boot Edge Model' (downloads ONNX). Phase-4 endpoints under /api/prompt-templates: GET (list, owner-scoped), POST {label,prompt} (label truncated 80 chars, ID = tpl_<12hex>), PATCH/{id} {label,prompt} (owner-only → 404 otherwise; returns {ok:true} only), DELETE/{id} (idempotent NO — second delete returns 404). Frontend testids extended: TEMPLATES.{manager,newButton,list,userItem,editButton,deleteButton,labelInput,promptInput,saveButton,manageButton}; dropdown items use `templates-item-user-${template_id}` for user templates and `templates-item-${static_id}` for built-ins. Manage… link is at the bottom of the dropdown — may need to scroll into view in headless before clicking. MessageContent.jsx uses react-markdown + remark-gfm + rehype-highlight with PreBlock(bg-zinc-900) + CodeBlock(inline bg-zinc-800). EventSource uses @microsoft/fetch-event-source (POST-based, EventSource semantics). Regression suite at /app/backend/tests/test_jhen_backend.py — 32 tests covering Phase-1/2/3/4.",
+  "rca of the issue": "N/A — no failing tests. One headless flake: dropdown's 'Manage…' link sits below the 8 built-in templates and the user-template section, requiring scroll-into-view in headless before .click() — this is a Playwright pixel issue, not a product bug. Real users see/scroll the dropdown naturally. Mitigation if a future test needs it: `await page.locator('[data-testid=\"templates-manage-button\"]').scrollIntoViewIfNeeded()` before click."
+}

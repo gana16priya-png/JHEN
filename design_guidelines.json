@@ -1,0 +1,77 @@
+{
+  "theme": "Dark",
+  "archetype": "Archetype 4 (Swiss & High-Contrast) adapted for Technical Minimalism / Linear-style",
+  "colors": {
+    "background": "#0A0A0A",
+    "surface": "#141414",
+    "surface_hover": "#1F1F1F",
+    "border": "rgba(255, 255, 255, 0.1)",
+    "text_primary": "#F5F5F5",
+    "text_secondary": "#A3A3A3",
+    "accent_emerald": "#10B981",
+    "accent_glow": "rgba(16, 185, 129, 0.15)",
+    "error": "#EF4444"
+  },
+  "typography": {
+    "headings": {
+      "family": "Manrope, sans-serif",
+      "weight": "800",
+      "tracking": "tracking-tight"
+    },
+    "body": {
+      "family": "DM Sans, sans-serif",
+      "weight": "400",
+      "tracking": "tracking-normal"
+    },
+    "mono": {
+      "family": "JetBrains Mono, monospace",
+      "weight": "500",
+      "usage": "Analytics numbers, TPS, latency, cost saved, and code blocks"
+    }
+  },
+  "spacing_and_layout": {
+    "scale": "8px base scale (p-2, p-4, p-6, p-8). Generous spacing for breathing room.",
+    "grid_mode": "Control Room Grid for analytics (Dense, Data Correlation) and Tetris Grid for marketing/auth.",
+    "border_radius": "rounded-md or rounded-lg (max 8px). Crisp, subtle roundness.",
+    "sidebar": "Dimmed navigation sidebar, narrower width (240px-260px)."
+  },
+  "components": {
+    "cards": "Flat solid background (#141414) with 1px delicate inner stroke (border-white/10). No heavy drop shadows. Crisp edges.",
+    "buttons": "Primary: bg-emerald-500 text-black hover:bg-emerald-400 (for high contrast). Secondary: bg-white/5 border border-white/10 text-white hover:bg-white/10.",
+    "inputs": "bg-[#0A0A0A] border border-white/10 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 text-white.",
+    "glassmorphism": "Used ONLY for sticky headers or modal overlays: backdrop-blur-xl bg-black/60 border-b border-white/10.",
+    "icons": "Phosphor Icons (@phosphor-icons/react) for a crisp, technical look."
+  },
+  "motion_and_interactions": {
+    "node_graph": "Use Framer Motion. Visual layout: User Prompt (Left) -> branches to Local Edge Node (Top Right) and Cloud Gateway Node (Bottom Right). Animated SVG paths link nodes. A glowing emerald particle follows the path from Input to the chosen node based on the routing decision.",
+    "hover_states": "Snappy transitions. Subtle brightness increase (bg-white/5 to bg-white/10). Explicitly set text color on hover.",
+    "transitions": "All color/bg transitions 0.2s ease. No bouncy physics, keep it professional and snappy."
+  },
+  "views_instructions": {
+    "main_workspace": "Chat interface. Input area at bottom. Streaming messages. Differentiate User vs AI visually. Maintain an overarching 'Control Room' feel.",
+    "node_graph": "Live animated execution node graph. Use framer-motion to draw line paths and animate a particle trace. Nodes should have a subtle green glow when active.",
+    "analytics_dashboard": "Bento grid layout. Cards for TPS, Latency (ms), and Cost Saved ($). Use JetBrains Mono for metrics. Emerald green text for $0 cost to emphasize savings.",
+    "auth": "Split screen or centered card. Background uses the abstract dark green tech image with a dark overlay (bg-black/80)."
+  },
+  "image_urls": {
+    "auth_background": {
+      "url": "https://images.pexels.com/photos/26765065/pexels-photo-26765065.png?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+      "description": "Diagonal green binary code lines creating a digital matrix effect on a dark background.",
+      "category": "backgrounds"
+    },
+    "abstract_data_lines": {
+      "url": "https://images.unsplash.com/photo-1521611055485-6fa75451bb18?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjY2NzN8MHwxfHNlYXJjaHwxfHxtaW5pbWFsJTIwYWJzdHJhY3QlMjBncmVlbiUyMGRhdGElMjBsaW5lc3xlbnwwfHx8fDE3ODI0NDM3MzR8MA&ixlib=rb-4.1.0&q=85",
+      "description": "minimal abstract green data lines",
+      "category": "backgrounds"
+    }
+  },
+  "accessibility": {
+    "contrast": "Ensure text meets 4.5:1 ratio. Muted text must remain readable.",
+    "data_testid": "MANDATORY on all interactive and key informational elements (buttons, inputs, nodes, metrics)."
+  },
+  "tech_stack": {
+    "frontend": "React, Tailwind CSS, Framer Motion, Shadcn UI",
+    "icons": "yarn add @phosphor-icons/react",
+    "charts": "Recharts or Shadcn chart components"
+  }
+}

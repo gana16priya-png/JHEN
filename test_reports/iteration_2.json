@@ -1,0 +1,50 @@
+{
+  "summary": "Phase-2 e2e validation of JHEN multi-turn conversations + fine-grained streaming + landing page + model picker. 18/18 backend pytest cases pass (root, auth, 6 new conversation CRUD/auto-title/local-message tests, SSE word-delta verification with cross-user isolation + 404 on missing conv, analytics regression, logout). 20/20 Playwright UI flows pass on the public preview URL: landing render+nav, login→/app, new-chat creation, progressive streaming render observed, sidebar auto-title (truncated to 60+ellipsis), rename, switch-conversations restores prior transcript, delete (confirm dialog auto-accepted), model picker (Qwen/Phi-3) with 2.3GB tooltip mention, analytics page, logout + ProtectedRoute redirect, unauth / shows Landing.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "/api/auth/logout", "issue": "Carryover from iter-1: JWT tokens are not blacklisted server-side; only Emergent session cookies are removed. Acceptable but worth a revocation list if stricter session control is desired."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Landing hero", "issues": ["Hero subhead 'for everything light.' renders in low-contrast gray over the dark photo backdrop — readable but slightly muted; consider raising opacity or text color for accessibility."]},
+      {"screen": "Analytics page", "issues": ["Carryover from iter-1: Recharts emits repeated 'width(-1) and height(-1) of chart should be greater than 0' console warnings on mount. Harmless but noisy — fixable with explicit minWidth/minHeight on ResponsiveContainer."]},
+      {"screen": "Global console", "issues": ["Carryover from iter-1: 'React does not recognize the offsetDistance prop on a DOM element' warning — caused by a framer-motion prop being spread onto a native element. Cosmetic, but worth tracing to the component that does {...props} after motion's prop-list."]}
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_jhen_backend.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [
+    "(Optional) Raise contrast on Landing hero subtext over the dark backdrop image.",
+    "(Optional) Silence Recharts ResponsiveContainer width=-1/height=-1 warning by setting min dimensions or guarding mount.",
+    "(Optional) Trace & remove the offsetDistance prop leak onto a native DOM element (likely a motion component spreading props into a child <div>)."
+  ],
+  "critical_code_review_comments": [
+    "server.py: _gemini_stream re-chunks each TextDelta via _chunk_text(chunk_size=1) which splits on whitespace groups — verified backend emits multiple word-level deltas (>1) and a final done frame; works as designed.",
+    "server.py: _store_message increments message_count per insert and updates updated_at — fine, but list_conversations relies on updated_at-desc ordering which is correctly maintained.",
+    "server.py: _gemini_stream computes auto-title using `if len([m for m in history if m['role']=='user']) == 0` — history snapshot is taken BEFORE the user message is stored, so this correctly catches the first prompt. Same logic mirrored (correctly) in /conversations/local-message.",
+    "server.py: DELETE /conversations/{id} cascades to db.messages — verified by integration test (GET messages → 404 because convo gone).",
+    "server.py: PATCH/DELETE/GET-messages all call _get_conversation(user_id), which enforces ownership via the compound filter — cross-user 404 verified.",
+    "server.py: POST /route/inference now requires conversation_id and returns 404 when the conv does not exist (verified). Old session_id-based payload is no longer accepted by Pydantic; clients must migrate (frontend already migrated in lib/api.js).",
+    "lib/api.js streamInference sends conversation_id correctly; SSE consumer parses delta/done/error frames — confirmed by progressive render observed during UI test (4 incremental render-size growths).",
+    "ConversationList: testids conv-list, conv-item, conv-new-button, conv-rename-button, conv-delete-button, conv-rename-input, conv-rename-save all wired and functional.",
+    "Workspace.jsx: model picker testids workspace-model-picker-button + workspace-model-picker-option-{qwen|phi3} exist and selecting Phi-3 surfaces the '~2.3GB' label in the boot tooltip.",
+    "(Pre-existing minor) server.py CORS: allow_origins from env split by comma with default '*' combined with allow_credentials=True is technically non-spec when cookies are used — set explicit origins in production."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_jhen_backend.py (expanded from 12 → 18 tests covering Phase-2 conversation endpoints, cross-user isolation, auto-title, truncation, word-chunked SSE deltas, and the conv-id 404 path)",
+    "/app/test_reports/pytest/pytest_results.xml (regenerated)"
+  ],
+  "success_rate": {"backend": "100% (18/18)", "frontend": "100% (20/20 UI checks)"},
+  "test_credentials": "Email: test1@jhen.dev / Password: jhen123 (preset; tests also auto-register if missing).",
+  "seed_data_creation": "Per run: 1 throwaway second user (test2_<rand>@jhen.dev), 1 logout user (logout_<rand>@jhen.dev), ~5 TEST_-prefixed conversations + their messages, 2 analytics rows (TEST_local_prompt, TEST_cloud_prompt). UI run also created ~3 conversations under test1@jhen.dev — visible in sidebar but harmless. All under DB_NAME from backend/.env.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Backend URL = REACT_APP_BACKEND_URL from /app/frontend/.env (https://jhen-inference.preview.emergentagent.com). Use test1@jhen.dev / jhen123. DO NOT click 'Boot Edge Model' — would download ~2.3GB ONNX. Local-tier flows auto-fallback to Cloud, which is the expected path in this preview env. Regression suite is at /app/backend/tests/test_jhen_backend.py — 18 tests cover all Phase-1 + Phase-2 endpoints. SSE assertion logic verifies multi-delta + done frame and inspects delta sizes to confirm word-chunking (chunk_size=1 + 12ms sleep). Cross-user isolation uses a second throwaway register call (auth2 fixture). UI test uses page.on('dialog', accept) for the delete confirm.",
+  "rca of the issue": "N/A — no failing tests this iteration."
+}

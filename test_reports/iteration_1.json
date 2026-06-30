@@ -1,0 +1,46 @@
+{
+  "summary": "First-iteration e2e validation of JHEN. Ran 12 pytest backend tests + Playwright UI flow against external preview URL. All backend endpoints (root, register, login, /auth/me, /auth/session invalid path, /auth/logout, /route/inference SSE stream, /analytics log/summary/history) pass. All Workspace + Analytics + auth flows verified end-to-end including Auto→Cloud fallback, Force Cloud, Force Local→escalate, and complexity-pattern routing. Logout + ProtectedRoute redirect both work.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "/api/auth/logout", "issue": "JWT tokens are not blacklisted server-side after logout — only Emergent session cookies are deleted. Tests pass per current implementation, but a stolen JWT remains valid for 7 days after logout. Consider adding a token revocation list if stricter session control is required."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Workspace routing decision panel", "issues": ["Reason text shows the raw regex string (e.g. '\\\\barchitect(ure|ing)?\\\\b') rather than a human-readable phrase. Consider mapping COMPLEXITY_PATTERNS hits to friendly labels like 'architectural design keyword detected'."]},
+      {"screen": "Analytics charts (Recharts)", "issues": ["Console emits repeated warning: 'The width(-1) and height(-1) of chart should be greater than 0' on initial mount — harmless but fixable by adding minWidth/minHeight to ResponsiveContainer."]},
+      {"screen": "Global (any page)", "issues": ["Console warning: 'React does not recognize the `%s` prop on a DOM element' — likely a non-DOM prop being spread onto a native element (motion props or similar). Worth tracing in dev tools."]}
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_jhen_backend.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [
+    "(Optional) Replace raw regex string in Workspace reason text with friendly label.",
+    "(Optional) Silence/fix the Recharts width(-1)/height(-1) warning by guarding ResponsiveContainer mount or setting min dimensions.",
+    "(Optional) Trace and fix the 'React does not recognize the `%s` prop' DOM warning."
+  ],
+  "critical_code_review_comments": [
+    "server.py: get_current_user is fine, but JWT logout does not blacklist tokens — if stricter session control is desired, add a revocation collection.",
+    "server.py: SSE _gemini_stream catches all exceptions and emits an SSE 'error' frame (good), but on error path no 'done' frame is emitted — frontend api.js should already handle that, but worth a smoke check.",
+    "server.py: Pydantic InferenceReq.system_prompt has a default string — make sure clients can override it (they can; just noting).",
+    "server.py: CORS uses allow_origins from env split by comma — default '*' combined with allow_credentials=True is technically invalid per CORS spec when cookies are used; in production set explicit origins.",
+    "Workspace.jsx: Local fallback reason currently exposes regex source. UX polish only.",
+    "Analytics.jsx: ResponsiveContainer momentary -1 dimension warning on mount."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_jhen_backend.py (new)",
+    "/app/test_reports/pytest/pytest_results.xml (generated)"
+  ],
+  "success_rate": {"backend": "100% (12/12)", "frontend": "100% (all flows verified)"},
+  "test_credentials": "Email: test1@jhen.dev / Password: jhen123 (preset; auto-registers if missing).",
+  "seed_data_creation": "Test created 1 throwaway user per run via /api/auth/register (test_<rand>@jhen.dev) + 1 logout user (logout_<rand>@jhen.dev) + 2 analytics rows (TEST_local_prompt, TEST_cloud_prompt) + ~5 cloud inferences in MongoDB (test_database).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Backend external URL: https://jhen-inference.preview.emergentagent.com. Use test1@jhen.dev / jhen123. Local LLM 'Boot Edge Model' MUST NOT be clicked (~250MB ONNX download from CDN, will timeout). The expected behavior with local NOT loaded is that Auto + Force-Local both escalate to Cloud and reasonText says 'Local model not ready' / 'Local not ready → escalating to Cloud'. Backend pytest file at /app/backend/tests/test_jhen_backend.py is reusable for regression. All data-testid constants are in /app/frontend/src/constants/testIds/jhen.js and /app/frontend/src/constants/testIds/auth.js (e.g. logout-button, app-nav-analytics, node-graph-root with dashes).",
+  "rca of the issue": "N/A — no blocking issues found this iteration."
+}

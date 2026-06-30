@@ -1,0 +1,47 @@
+{
+  "summary": "Phase-3 hotfix + features validation. Backend regression suite expanded 18 → 23 tests (5 new share tests). 23/23 pytest pass against public preview URL. Playwright UI on /app verified all hotfixes and new features: markdown rendering (strong/h3/ul/li real DOM tags inside assistant bubble), prose+prose-invert+prose-sm classes on MessageContent, sidebar filter (empty 'New chat' is hidden — count unchanged after conv-new-button click), 8/8 prompt templates populate textarea, share enable → 32-hex-char URL pattern '<origin>/share/<token>', SharePage renders unauth with title, owner, markdown messages, 'Try JHEN' button, share disable → 404 'Could not load shared conversation' error screen, share button correctly disabled until message_count>0, report card export click triggers 'Routing card downloaded' toast without throwing.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "/api/auth/logout", "issue": "Carryover from iter-1/2: JWT tokens are not blacklisted server-side — only Emergent session cookies are revoked. Acceptable but worth a revocation list for stricter session control."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "Share dialog → copy", "issue": "Clipboard API failed in headless context — toast showed 'Could not copy'. Likely permissions-related, not a code bug (would work in real browser with HTTPS+user-gesture), but consider a `document.execCommand('copy')` fallback so it Just Works™ everywhere.", "affected_selectors": ["[data-testid=\"share-copy-button\"]"]}
+    ],
+    "design_issues": [
+      {"screen": "Console (carryover)", "issues": ["'React does not recognize the `%s` prop on a DOM element' warning still emitted — same root cause as iter-2 offsetDistance prop leak from framer-motion spreading onto a native element.", "Recharts width=-1/height=-1 warning still present (carryover, harmless)."]}
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_jhen_backend.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [
+    "(Optional) Add execCommand('copy') fallback in ShareDialog copy handler so clipboard works in restricted contexts (the navigator.clipboard.writeText path threw 'Could not copy' in headless).",
+    "(Carryover) Trace and remove the framer-motion offsetDistance prop leak that triggers the React DOM unknown-prop warning."
+  ],
+  "critical_code_review_comments": [
+    "server.py POST /conversations/{id}/share — share_token reused via `convo.get('share_token') or uuid.uuid4().hex` makes enable idempotent. Verified by test_share_enable_idempotent_and_returns_hex32_token.",
+    "server.py POST /conversations/{id}/share (public=false) does NOT unset share_token in the document — only flips is_public. That's fine for GET /share (filters on is_public=True), and means re-enabling reuses the same token (good UX). Worth a one-line comment in the code so future devs don't think it's a leak.",
+    "server.py GET /share/{share_token} correctly excludes user_id from messages projection (`{'_id': 0, 'user_id': 0}`) and exposes only name+picture from owner. Privacy verified in test_share_public_get.",
+    "server.py _get_conversation enforces the compound (conversation_id, user_id) filter, so a non-owner share-enable surfaces as 404 — verified.",
+    "MessageContent.jsx — confirmed in DOM that assistant container className includes 'prose prose-sm prose-invert max-w-none ...' and that react-markdown + remark-gfm produces real <strong>/<h3>/<ul>/<li>. User bubbles still use whitespace-pre-wrap (the literal '### Header...' I sent shows raw in the user bubble — that's expected and not a leak).",
+    "AppLayout.jsx visibleConversations filter `(c.message_count > 0 || c.conversation_id === activeConvId)` + handleNewConversation only clearing activeConvId (no DB row) correctly hides ghost 'New chat' rows — verified by counting conv-item before/after (13 → 13).",
+    "Workspace.jsx report-export-button — html-to-image's toPng is invoked off the hidden RoutingReportCard div at left:-10000; click is non-blocking and emits 'Routing card downloaded' toast. PNG download itself was not intercepted (per main agent note).",
+    "promptTemplates.js — all 8 templates present with stable IDs (summarize, explain, translate, fix-grammar, code-review, architect, unit-tests, regex); each click fills workspace-prompt-input with the body and focuses it (verified textarea value length > 0)."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_jhen_backend.py (expanded 18 → 23 tests; +test_share_enable_idempotent_and_returns_hex32_token, +test_share_public_get_returns_conversation_messages_and_owner, +test_share_disable_clears_public_and_404s, +test_share_unknown_token_404, +test_share_non_owner_cannot_enable_returns_404)",
+    "/app/test_reports/pytest/pytest_results.xml (regenerated)"
+  ],
+  "success_rate": {"backend": "100% (23/23)", "frontend": "100% on critical flows (hotfixes 1–3, templates, share enable/disable/unauth-view, report export, share-button gating)"},
+  "test_credentials": "Email: test1@jhen.dev / Password: jhen123 (preset; test auto-registers if missing).",
+  "seed_data_creation": "Per run: 1 throwaway second user (test2_<rand>@jhen.dev), 1 logout user, ~6 TEST_share_*/TEST_msg_* prefixed conversations and their messages + 2 analytics rows. UI run created 1 fresh 'Reply with ###...' conversation under test1@jhen.dev visible in the sidebar — harmless, all in DB_NAME from backend/.env.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Backend URL = REACT_APP_BACKEND_URL from /app/frontend/.env. Use test1@jhen.dev / jhen123 (auto-registers if missing). DO NOT click 'Boot Edge Model'. Phase-3 share endpoints: POST /api/conversations/{id}/share with {public:bool} (owner-only, idempotent token) and GET /api/share/{token} (unauth, returns conversation+messages+owner; 404 once disabled). Frontend share flow uses three testids share-button → share-dialog → share-enable-button → share-url-input (copy-button uses navigator.clipboard so headless may toast 'Could not copy' — that is a Playwright env limitation, not a regression). 8 prompt templates live in /app/frontend/src/lib/promptTemplates.js with IDs summarize/explain/translate/fix-grammar/code-review/architect/unit-tests/regex (suffixes on templates-item-<id>). Report export is the html-to-image PNG of the hidden RoutingReportCard div; clicking the button just needs to NOT throw + a 'Routing card downloaded' toast. Regression suite at /app/backend/tests/test_jhen_backend.py — 23 tests cover Phase-1 + Phase-2 + Phase-3.",
+  "rca of the issue": "N/A — no failing tests. One minor headless-only behavior: navigator.clipboard.writeText() rejects under Playwright's default context without the 'clipboard-write' permission grant; UI fallback toast says 'Could not copy'. Real users on https://...emergentagent.com will not see this. Optional mitigation: in ShareDialog copy handler, catch the rejection and fall back to a hidden <input>.select() + document.execCommand('copy') so it works in all contexts."
+}

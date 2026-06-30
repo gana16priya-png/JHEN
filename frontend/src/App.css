@@ -1,0 +1,69 @@
+html,
+body,
+#root {
+  background-color: #0a0a0a;
+  color: #f5f5f5;
+  min-height: 100vh;
+}
+
+body {
+  font-family: "DM Sans", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+/* Custom scrollbar (dark, subtle) */
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+*::-webkit-scrollbar-thumb {
+  background-color: rgba(255, 255, 255, 0.08);
+  border-radius: 6px;
+}
+*::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(255, 255, 255, 0.15);
+}
+
+/* Selection */
+::selection {
+  background: rgba(16, 185, 129, 0.25);
+  color: #ffffff;
+}
+
+/* Grain overlay utility used sparingly */
+.jhen-grain {
+  background-image: radial-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+  background-size: 3px 3px;
+}
+
+/* NodeGraph particle traversal — animated via CSS so framer-motion does not
+   spread `offsetDistance` onto the SVG <circle> as a DOM attribute. */
+@keyframes jhen-particle-trace {
+  from {
+    offset-distance: 0%;
+  }
+  to {
+    offset-distance: 100%;
+  }
+}
+
+/* Brand mark idle pulse — runs perpetually after the intro shimmer ends.
+   GPU-accelerated via `filter`. The dual drop-shadow gently morphs between
+   emerald and cobalt to denote activity without being distracting. */
+@keyframes jhen-logo-idle-pulse {
+  0%,
+  100% {
+    filter: drop-shadow(0 0 3px rgba(16, 185, 129, 0.35));
+  }
+  50% {
+    filter: drop-shadow(0 0 7px rgba(16, 185, 129, 0.55))
+      drop-shadow(0 0 11px rgba(59, 130, 246, 0.28));
+  }
+}
+
+.jhen-logo-pulse {
+  animation: jhen-logo-idle-pulse 4.2s ease-in-out infinite;
+  will-change: filter;
+}
